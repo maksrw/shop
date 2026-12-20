@@ -390,5 +390,87 @@ $('#checkout').addEventListener('click', () => {
 
 render();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://qkcplgznheomyzvilrlt.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_J_-9OEfu8-Al-PeSqztqig_MKJsYyka';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+
+// Кнопка в шапке
+const headerInner = document.querySelector('.header-inner');
+const authBtn = document.createElement('button');
+authBtn.className = 'cart-btn';
+authBtn.style.cssText = 'background:#fff;color:#cb11ab;border:1px solid #cb11ab;';
+authBtn.textContent = 'Войти';
+headerInner.appendChild(authBtn);
+
+// Модальное окно
+const modal = document.createElement('div');
+modal.id = 'authModal';
+modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:300;padding:20px;';
+modal.innerHTML = `
+  <div style="background:#fff;border-radius:14px;max-width:400px;width:100%;padding:24px;font-family:inherit;">
+    <h3 id="authTitle" style="font-size:18px;margin-bottom:16px;">Вход в аккаунт</h3>
+    <input id="authEmail" type="email" placeholder="Email" style="width:100%;padding:11px;border:1px solid #e8e8ef;border-radius:8px;margin-bottom:10px;font-size:15px;">
+    <input id="authPass" type="password" placeholder="Пароль (минимум 6 символов)" style="width:100%;padding:11px;border:1px solid #e8e8ef;border-radius:8px;margin-bottom:14px;font-size:15px;">
+    <button id="authSubmit" style="width:100%;padding:12px;border-radius:9px;background:linear-gradient(135deg,#cb11ab,#e91e8c);color:#fff;font-weight:700;font-size:15px;margin-bottom:10px;">Войти</button>
+    <button id="authSwitch" style="width:100%;padding:9px;border-radius:9px;background:#fff;border:1px solid #e8e8ef;color:#555;font-size:13px;margin-bottom:8px;">Нет аккаунта? Зарегистрироваться</button>
+    <button id="authClose" style="width:100%;padding:9px;color:#868695;font-size:13px;">Закрыть</button>
+  </div>
+`;
+document.body.appendChild(modal);
+
+let authMode = 'login';
+
+function openAuth(mode) {
+  authMode = mode || 'login';
+  document.getElementById('authTitle').textContent = authMode === 'login' ? 'Вход в аккаунт' : 'Регистрация';
+  document.getElementById('authSubmit').textContent = authMode === 'login' ? 'Войти' : 'Зарегистрироваться';
+  document.getElementById('authSwitch').textContent = authMode === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти';
+  modal.style.display = 'flex';
+}
+
+modal.querySelector('#authClose').onclick = () => modal.style.display = 'none';
+modal.querySelector('#authSwitch').onclick = () => openAuth(authMode === 'login' ? 'register' : 'login');
+
+modal.querySelector('#authSubmit').onclick = async () => {
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPass').value;
+  if (!email || !password) return alert('Введите email и пароль');
+  if (password.length < 6) return alert('Пароль минимум 6 символов');
+
+  let res;
+  if (authMode === 'login') {
+    res = await sb.auth.signInWithPassword({ email, password });
+  } else {
+    res = await sb.auth.signUp({ email, password });
+  }
+
+  if (res.error) {
+    alert('Ошибка: ' + res.error.message);
+  } else {
+    alert(authMode === 'login' ? 'Вы вошли!' : 'Аккаунт создан! Вы вошли.');
+    modal.style.display = 'none';
+    location.reload();
+  }
+};
+
+async function updateAuthButton() {
+  const { data: { user } } = await sb.auth.getUser();
+  currentUser = user;
+  if (user) {
+    authBtn.textContent = 'Выйти';
+    authBtn.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  } else {
+    authBtn.textContent = 'Войти';
+    authBtn.onclick = () => openAuth('login');
+  }
+}
+
+sb.auth.onAuthStateChange(() => updateAuthButton());
+updateAuthButton();
+  </script>
 </body>
 </html>
